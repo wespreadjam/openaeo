@@ -41,6 +41,25 @@ for t in ["Googlebot", "Bingbot", "ChatGPT-User", "Claude-User", "Perplexity-Use
           "Amazonbot", "DuckAssistBot", "MistralAI-User"]:
     assert t in sc.ROBOTS_TOKENS and t in sc.CRAWLER_UAS, t
 
+# 9. prices in any common currency, so a pricing page in rupees, yen or francs isn't reported as having none
+assert sc.find_prices("Pro $29/mo Team €99 Scale £199") == ["$29", "€99", "£199"]
+assert sc.find_prices("₹499 per month") == ["₹499"] and sc.find_prices("¥980 / month") == ["¥980"]
+assert sc.find_prices("Starts at 29 CAD") == ["29 CAD"] and sc.find_prices("CHF 25 a month") == ["CHF 25"]
+assert sc.find_prices("9.99 GBP or 12 USD") == ["9.99 GBP", "12 USD"]
+assert sc.find_prices("Over 2024 customers in 10 countries, version 3.2") == []
+
+# 10. the host is taken from whatever the user typed, so robots.txt and the sitemap are fetched from the root
+assert sc.site_host("example.com") == "example.com"
+assert sc.site_host("https://example.com/en/") == "example.com"
+assert sc.site_host("HTTP://Example.com/pricing") == "example.com"
+assert sc.site_host("www.example.com/docs/") == "www.example.com"
+
+# 11. sitemap URLs on the site or its subdomains count as the site; a host that only ends the same way doesn't
+assert sc.on_site("https://example.com/a", "example.com") and sc.on_site("https://www.example.com/a", "www.example.com")
+assert sc.on_site("https://docs.example.com/a", "example.com")
+assert not sc.on_site("https://myexample.com/a", "example.com")
+assert not sc.on_site("https://example.com.evil.io/a", "example.com")
+
 # 4. relative canonical resolved before comparing (served locally)
 os.chdir(os.path.join(HERE, "fixture", "site"))
 

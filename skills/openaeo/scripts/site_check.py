@@ -59,6 +59,33 @@ KEY_PAGE = re.compile(r"/(pricing|plans?|blogs?|articles|resources|learn|docs?|d
 BOILERPLATE = re.compile(r"/(terms|tos|privacy|legal|cookies?|careers|jobs|security|trust|our-team|team|about|about-us|"
                          r"company|imprint|impressum|gdpr|dpa|accessibility|press|brand|contact)(/|$|[-.])")
 
+# A price is a currency symbol before a number ("$29", "₹499") or an ISO code before or after one
+# ("29 CAD", "CHF 25"). Pricing in other currencies would otherwise be reported as having no prices.
+_SYMBOLS = "$€£¥₹₩₺₽₪₫฿₱₴₦"
+_CODES = ("USD|EUR|GBP|CAD|AUD|NZD|CHF|SEK|NOK|DKK|PLN|JPY|INR|BRL|MXN|SGD|HKD|CNY|KRW|ZAR")
+PRICE = re.compile(rf"[{_SYMBOLS}]\s?\d[\d,.]*|\d[\d,.]*\s?(?:{_CODES})\b|\b(?:{_CODES})\s?\d[\d,.]*")
+
+
+def find_prices(text):
+    """Every price written in text, as written: "$29", "9.99 GBP", "CHF 25"."""
+    return PRICE.findall(text)
+
+
+def site_host(value):
+    """The host to check, from a domain written any way: "example.com", "https://example.com/en/" and
+    "HTTP://Example.com/pricing" all give a host with no scheme and no path, so robots.txt, llms.txt and
+    the sitemap are fetched from the site root."""
+    value = value.strip()
+    parsed = urlparse(value if "://" in value else "//" + value)
+    return (parsed.netloc or value.strip("/")).lower()
+
+
+def on_site(url, domain):
+    """True for a URL on the domain or one of its subdomains, not for a host that only ends the same way."""
+    host = norm(url).split("/")[0]
+    root = domain.removeprefix("www.")
+    return host == root or host.endswith("." + root)
+
 CTX = ssl.create_default_context()
 
 
@@ -344,7 +371,7 @@ def main():
     ap.add_argument("--out")
     args = ap.parse_args()
 
-    domain = re.sub(r"^https?://", "", args.domain).strip("/")
+    domain = site_host(args.domain)
     base = "https://" + domain
     report, problems = {"domain": domain}, []
 
@@ -407,7 +434,7 @@ def main():
     # Pricing page
     p_status, _, p_html, p_url = fetch(base + args.pricing)
     p_text = parse_html(p_html)[0] if p_status == 200 else ""
-    prices = re.findall(r"(?:[$€£]\s?\d[\d,.]*|\d[\d,.]*\s?(?:USD|EUR|GBP))", p_text)
+    prices = find_prices(p_text)
     report["pricing_page"] = {"url": p_url, "status": p_status, "raw_html_text_chars": len(p_text),
                               "prices_in_raw_html": prices[:12]}
     if p_status == 200 and not prices:
@@ -445,7 +472,7 @@ def main():
         problems.extend(robots_problems(sub, s_blocked))
 
     if args.crawl:
-        same_site = [u for u in sitemap_urls if norm(u).split("/")[0].endswith(domain.removeprefix("www."))]
+        same_site = [u for u in sitemap_urls if on_site(u, domain)]
         must = [base + "/", base + args.pricing]
         rows, crawl_problems, crawl_unreachable = crawl(must + [u for u in same_site if norm(u) not in {norm(m) for m in must}], args.crawl)
         report["crawl"] = rows

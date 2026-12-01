@@ -97,4 +97,30 @@ assert onb["competitors"][0] == {"name": "Keystone", "domain": "keystone.io", "a
 assert onb["notConfusedWith"][0]["domain"] == "lumen.com"
 assert "bigger site" not in res.stderr  # gatehouse.co.uk is not a subdomain
 assert "unscored" in res.stderr and "alternatives to Keystone" in res.stderr
+
+
+def handoff_description(brand):
+    """The description jam_handoff.py sends for a brand.json, and what it said on stderr."""
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, "brand.json"), "w", encoding="utf-8") as f:
+            json.dump(brand, f)
+        open(os.path.join(tmp, "prompts.md"), "w").close()
+        res = run(os.path.join(SCRIPTS, "jam_handoff.py"), tmp)
+        return json.loads(res.stdout)["onboarding"]["description"], res.stderr
+
+
+# jam_handoff.py: the description is built from the parts brand.json has. A missing "sells" must not
+# produce "Gatehouse: . Built for ." (long enough to pass the 20-character check), and a description
+# that is still too short must trigger the warning.
+base = {"brand": "Gatehouse", "domain": "gatehouse.io"}
+desc, err = handoff_description({**base, "sells": "single sign-on for B2B apps", "buyers": "security teams"})
+assert desc == "Gatehouse: single sign-on for B2B apps. Built for security teams." and "under 20" not in err, desc
+desc, err = handoff_description({**base, "sells": "single sign-on for B2B apps"})
+assert desc == "Gatehouse: single sign-on for B2B apps." and "under 20" not in err, desc
+desc, err = handoff_description({**base, "buyers": "security teams"})
+assert desc == "Gatehouse. Built for security teams.", desc
+desc, err = handoff_description(base)
+assert desc == "Gatehouse." and "description is under 20 characters" in err, (desc, err)
+desc, err = handoff_description({**base, "description": "  Single sign-on for B2B apps.  "})
+assert desc == "Single sign-on for B2B apps.", desc
 print("jam_handoff fixture checks passed")

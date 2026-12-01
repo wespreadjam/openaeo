@@ -65,8 +65,13 @@ def main():
     brand = json.load(open(os.path.join(folder, "brand.json"), encoding="utf-8"))
     domain = bare_host(brand["domain"])
 
-    description = brand.get("description") or f"{brand['brand']}: {brand.get('sells', '').strip()}. Built for {brand.get('buyers', '').strip()}."
-    description = description.strip()[:2000]
+    description = (brand.get("description") or "").strip()
+    if not description:
+        # Built from whichever of "sells" and "buyers" brand.json has, so a missing one never leaves
+        # "Acme: . Built for ." (24 characters, long enough to slip past the length warning below).
+        sells, buyers = (brand.get("sells") or "").strip(), (brand.get("buyers") or "").strip()
+        description = (f"{brand['brand']}: {sells}." if sells else f"{brand['brand']}.") + (f" Built for {buyers}." if buyers else "")
+    description = description[:2000]
     warnings = []
     if len(description) < 20:
         warnings.append("description is under 20 characters; add 'description' to brand.json")

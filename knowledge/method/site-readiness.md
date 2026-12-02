@@ -10,8 +10,9 @@ The user agents to check:
 
 | Agent                                    | What it does                           | If blocked                                 |
 | ---------------------------------------- | -------------------------------------- | ------------------------------------------ |
-| OAI-SearchBot, ChatGPT-User              | ChatGPT search and browsing            | ChatGPT can't read the page when answering |
-| GPTBot                                   | OpenAI training                        | a choice, not a visibility emergency       |
+| OAI-SearchBot                            | Crawls for ChatGPT Search              | Excludes pages from search answers. Navigational links can still appear. |
+| ChatGPT-User                             | Fetches pages at a user's request in ChatGPT or a Custom GPT | Robots.txt rules may not apply. OAI-SearchBot controls Search eligibility. |
+| GPTBot                                   | Crawls for OpenAI model training       | Opts out of training. Search eligibility is independent. |
 | PerplexityBot, Perplexity-User           | Perplexity index and live fetch        | Perplexity can't cite it                   |
 | Claude-SearchBot, Claude-User, ClaudeBot | Claude search, live fetch, training    | the first two affect answers               |
 | Google-Extended                          | Gemini training and grounding          | see below                                  |

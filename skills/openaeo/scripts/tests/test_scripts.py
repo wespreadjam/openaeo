@@ -32,6 +32,21 @@ assert b["OAI-SearchBot"] == ["/docs/"] and b["GPTBot"] == ["/", "/blog/", "/doc
 probs = sc.robots_problems("The site's", b)
 assert any("Googlebot" in p and "/docs/" in p for p in probs) and not any(p.startswith("The site's robots.txt blocks GPTBot") for p in probs)
 assert any("Google-Extended" in p and "Gemini" in p for p in probs)
+search_warning = "so that engine can't read those pages"
+[wildcard_note] = [p for p in probs if "ChatGPT-User" in p]
+assert "/docs/" in wildcard_note and "user-triggered" in wildcard_note and search_warning not in wildcard_note
+
+# The same explicit rule has different implications for a user fetch and a search crawl.
+user_rules = sc.robots_rules("User-agent: ChatGPT-User\nDisallow: /\n")
+[user_note] = sc.robots_problems("The site's", sc.check_robots(user_rules, ["/"]))
+assert "user-triggered" in user_note and "robots.txt rules may not apply" in user_note
+assert "does not affect ChatGPT Search inclusion" in user_note and "OAI-SearchBot" in user_note
+assert search_warning not in user_note
+
+search_rules = sc.robots_rules("User-agent: OAI-SearchBot\nDisallow: /\n")
+[search_problem] = sc.robots_problems("The site's", sc.check_robots(search_rules, ["/"]))
+assert "OAI-SearchBot" in search_problem and search_warning in search_problem
+
 hosts = sc.related_hosts("www.x.io", ["https://docs.x.io/a", "https://blog.x.io/", "https://docs.other.io/", "https://app.x.io/"])
 print("subdomains:", hosts)
 assert hosts == ["blog.x.io", "docs.x.io"]

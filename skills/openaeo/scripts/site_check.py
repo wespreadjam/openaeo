@@ -23,7 +23,7 @@ BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.3
 # not a crawler of its own, but it controls whether Gemini apps and Vertex AI grounding may use the site,
 # as well as Gemini training, so blocking it can remove the site from Gemini's citations.
 ROBOTS_TOKENS = {
-    "OAI-SearchBot": "search", "ChatGPT-User": "search", "GPTBot": "training",
+    "OAI-SearchBot": "search", "ChatGPT-User": "user-triggered", "GPTBot": "training",
     "PerplexityBot": "search", "Perplexity-User": "search",
     "Claude-SearchBot": "search", "Claude-User": "search", "ClaudeBot": "training",
     "Googlebot": "search", "Google-Extended": "grounding", "Bingbot": "search",
@@ -32,10 +32,12 @@ ROBOTS_TOKENS = {
 }
 
 # User agents used to test whether a CDN or firewall treats AI crawlers differently.
+# OpenAI's documented examples use version numbers that may change: https://developers.openai.com/api/docs/bots
 CRAWLER_UAS = {
-    "OAI-SearchBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot",
+    "OAI-SearchBot": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) "
+                      "Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot"),
     "ChatGPT-User": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot",
-    "GPTBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.1; +https://openai.com/gptbot",
+    "GPTBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot",
     "PerplexityBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
     "Perplexity-User": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
     "ClaudeBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
@@ -281,6 +283,10 @@ def robots_problems(where, blocked_paths):
         if kind == "search":
             problems.append(f"{where} robots.txt blocks {token} from {shown}. {token} fetches pages for answers "
                             "(or builds the index answers come from), so that engine can't read those pages.")
+        elif kind == "user-triggered":
+            problems.append(f"{where} robots.txt disallows {token} on {shown}. This is a user-triggered fetcher, "
+                            "so robots.txt rules may not apply. This rule does not affect ChatGPT Search inclusion. "
+                            "Use OAI-SearchBot for Search opt-outs.")
         elif kind == "grounding":
             problems.append(f"{where} robots.txt blocks Google-Extended from {shown}. That also stops Gemini apps and "
                             "Vertex AI grounding from using those pages, which can remove the site from Gemini's citations.")

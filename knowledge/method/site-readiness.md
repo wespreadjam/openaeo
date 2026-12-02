@@ -15,13 +15,14 @@ The user agents to check:
 | GPTBot                                   | Crawls for OpenAI model training       | Opts out of training. Search eligibility is independent. |
 | PerplexityBot, Perplexity-User           | Perplexity index and live fetch        | Perplexity can't cite it                   |
 | Claude-SearchBot, Claude-User, ClaudeBot | Claude search, live fetch, training    | the first two affect answers               |
+| Googlebot                                | Crawls for Google Search               | Googlebot cannot crawl the disallowed paths. |
 | Google-Extended                          | Gemini training and grounding          | see below                                  |
 | Bingbot                                  | Bing index, which Copilot answers from | Copilot can't cite it                      |
 | Applebot-Extended                        | Apple training                         | a choice                                   |
 
 ### Google-Extended can hide a host from Gemini
 
-Google documents `Google-Extended` as controlling use of content for Gemini, including grounding in Gemini apps, and not as affecting Google Search ranking. Many sites block it thinking it only opts out of training.
+`Google-Extended` controls training and grounding in certain Google generative products, including grounding in Gemini apps and Vertex AI. Blocking it has no effect on Google Search inclusion or ranking. [Google-Extended documentation](https://developers.google.com/crawling/docs/google-extended)
 
 In one audit of about 760 answers, the marketing site disallowed Google-Extended and the docs subdomain did not. Gemini cited the docs 7 times and the marketing site 0 times. Every other engine cited the marketing site (ChatGPT 40 times, Perplexity 13, Claude 7). That's one audit, so treat it as a strong pattern, not proof. But before explaining a Gemini zero with content, tabulate cited hosts by engine and read robots per host.
 
@@ -70,7 +71,8 @@ If engines cite your docs but not your marketing pages, check whether the docs l
 
 ## Indexes behind the engines
 
-- Google: Search Console shows whether the pages that matter are indexed. AI Overviews and AI Mode start there.
+- **Google.** Check indexing for key pages in Search Console. Then open **Settings > Search generative AI** for the property. This controls whether AI Overviews, AI Mode and generative AI features in Discover can link to the site or use its content for grounding. An indexed site that allows Google-Extended can still opt out here. A public audit cannot read this setting from the site or its robots.txt. [Search Console Help](https://support.google.com/webmasters/answer/16908024)
+- On individual pages, check `nosnippet` and `max-snippet` in the robots meta tag or `X-Robots-Tag` header. They can prevent or limit the use of page text in AI Overviews and AI Mode. [Google's generative AI controls](https://developers.google.com/search/docs/fundamentals/gen-ai-controls)
 - Bing: verify the site in Bing Webmaster Tools, submit the sitemap, and consider IndexNow so new pages are picked up quickly. Copilot answers from this index.
 
 ## Checklist

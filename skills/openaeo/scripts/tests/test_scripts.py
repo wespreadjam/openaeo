@@ -1,11 +1,14 @@
 """Fixture checks for the three scripts. Run: python3 -I tests/test_scripts.py"""
 import http.server
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -56,6 +59,51 @@ base = f"http://127.0.0.1:{srv.server_address[1]}"
 rows, problems, _ = sc.crawl([base + "/pricing/"], 1)
 print("crawl problems:", problems)
 assert rows[0]["canonical"] == "/pricing" and not problems
+
+# Git Bash can rewrite a leading slash before Python ever sees it.
+for invalid in ("C:/Program Files/Git/pricing/", r"C:\pricing", "plans page", "https://other.test/plans"):
+    with patch.object(sys, "argv", ["site_check.py", "example.test", "--pricing", invalid]), \
+            patch.object(sc, "fetch", side_effect=AssertionError("unexpected fetch")), \
+            redirect_stderr(io.StringIO()) as err:
+        try:
+            sc.main()
+        except SystemExit as exc:
+            assert exc.code == 2 and "--pricing" in err.getvalue()
+            if invalid.startswith("C:"):
+                assert "--pricing pricing/" in err.getvalue()
+        else:
+            raise AssertionError(f"unexpected pricing value accepted: {invalid}")
+
+real_fetch = sc.fetch
+
+
+def fixture_fetch(url, **kwargs):
+    if url == "https://example.test/pricing/":
+        return real_fetch(base + "/pricing/")
+    if url == "https://example.test/":
+        schema = '<script type="application/ld+json">{"@type":"Organization"}</script>'
+        return 200, {}, '<link rel="canonical" href="/">' + schema + 'text ' * 120, url
+    if url == "https://example.test/sitemap.xml":
+        return 200, {}, "<urlset><url><loc>https://example.test/</loc><lastmod>2026-01-01</lastmod></url></urlset>", url
+    if url == "https://example.test/missing":
+        return None, {}, "ERROR: timeout", url
+    return 404, {}, "", url
+
+
+for path in ("pricing/", "/pricing/", "https://example.test/pricing/"):
+    with patch.object(sys, "argv", ["site_check.py", "example.test", "--pricing", path]), \
+            patch.object(sc, "fetch", fixture_fetch), redirect_stdout(io.StringIO()) as out:
+        assert sc.main() in (None, 0)
+    report = json.JSONDecoder().raw_decode(out.getvalue())[0]
+    assert report["pricing_page"]["status"] == 200 and "/pricing/" in report["robots_txt"]["paths_checked"]
+
+with patch.object(sys, "argv", ["site_check.py", "example.test", "--pricing", "/missing"]), \
+        patch.object(sc, "fetch", fixture_fetch), redirect_stdout(io.StringIO()) as out:
+    assert sc.main() == 1
+assert "No problems found by the automatic checks." not in out.getvalue()
+assert "1 check" in out.getvalue()
+assert not json.JSONDecoder().raw_decode(out.getvalue())[0]["problems"]
+
 srv.shutdown()
 print("site_check fixture checks passed")
 

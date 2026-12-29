@@ -107,6 +107,10 @@ Run:
 python3 <this skill's folder>/scripts/site_check.py <domain> --crawl 40 --out aeo/site-check.json
 ```
 
+For a different pricing page add `--pricing plans/` or its full URL on the same domain.
+In Git Bash on Windows, omit the leading slash so the shell doesn't turn it into a local file path.
+Exit code 1 means some checks could not run. Read `could_not_fetch` in the saved report before drawing conclusions.
+
 It checks AI crawler access (robots.txt and the CDN), pages with no text unless JavaScript runs, prices as plain text, schema, canonicals, llms.txt and sitemap dates, then crawls up to 40 pages from the sitemap for errors, noindex tags, missing canonicals and empty pages. Both scripts use only Python's standard library. If Python isn't available, do the same checks with `curl` by following `references/site-checks.md`.
 
 Then read `references/site-checks.md` for what each result means and the checks the script can't do (dead pages AI still cites, server logs, Bing Webmaster Tools, Search Console).

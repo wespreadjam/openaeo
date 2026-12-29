@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Free technical AEO checks for one domain. Standard library only.
 
-Usage: python3 site_check.py example.com [--pricing /pricing] [--out aeo/site-check.json]
+Usage: python3 site_check.py example.com [--pricing pricing/] [--out aeo/site-check.json]
 """
 import argparse
 import gzip
@@ -336,6 +336,19 @@ def sitemap_info(base, robots_txt):
     }, all_locs
 
 
+def pricing_path(value, domain):
+    """Use one URL path for robots.txt, the pricing check and the crawl."""
+    if "\\" in value or re.match(r"^[A-Za-z]:", value) or any(c.isspace() for c in value):
+        raise ValueError("expected a URL path, not a file path. Git Bash can rewrite a leading slash. "
+                         "Try --pricing pricing/ or set MSYS_NO_PATHCONV=1.")
+    parsed = urlparse(value)
+    if not value or value.startswith("//"):
+        raise ValueError("expected a path or a URL on the supplied domain")
+    if parsed.scheme and (parsed.scheme not in ("http", "https") or parsed.netloc.lower() != domain.lower()):
+        raise ValueError("expected a URL on the supplied domain")
+    return "/" + parsed._replace(scheme="", netloc="", fragment="").geturl().lstrip("/")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("domain")
@@ -346,6 +359,10 @@ def main():
 
     domain = re.sub(r"^https?://", "", args.domain).strip("/")
     base = "https://" + domain
+    try:
+        args.pricing = pricing_path(args.pricing, domain)
+    except ValueError as exc:
+        ap.error(f"--pricing: {exc}")
     report, problems = {"domain": domain}, []
 
     # Homepage as a browser
@@ -460,14 +477,19 @@ def main():
         with open(args.out, "w") as f:
             f.write(out)
     print(out if not args.out else f"Saved {args.out}")
-    print("\nProblems found:" if problems else "\nNo problems found by the automatic checks.")
+    if problems:
+        print("\nProblems found:")
+    elif not unreachable:
+        print("\nNo problems found by the automatic checks.")
     for p in problems:
         print(" -", p)
     print("\nCaveat:", CDN_CAVEAT)
     if unreachable:
-        print("\nCouldn't fetch these (network errors or timeouts, not site problems; check them with curl or rerun):")
+        count = len(unreachable)
+        print(f"\nIncomplete: {count} check{'s' if count != 1 else ''} could not run. Check these URLs or rerun:")
         for u in unreachable:
             print(" -", u)
+        return 1
 
 
 if __name__ == "__main__":
